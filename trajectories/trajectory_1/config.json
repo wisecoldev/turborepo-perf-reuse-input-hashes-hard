@@ -1,0 +1,66 @@
+{
+  "task": {
+    "path": "leaderboard/2026-06-07/dataset-rebal-opus-48-mini-swe/turborepo-perf-reuse-input-hashes-hard",
+    "git_url": null,
+    "git_commit_id": null,
+    "name": null,
+    "ref": null,
+    "overwrite": false,
+    "download_dir": null,
+    "source": "dataset-rebal-opus-48-mini-swe"
+  },
+  "trial_name": "turborepo-perf-reuse-input-hashe__vd4LHcb",
+  "trials_dir": "leaderboard/2026-06-07/jobs/opus-48-mini-swe/2026-06-08__08-03-40",
+  "timeout_multiplier": 2.0,
+  "agent_timeout_multiplier": null,
+  "verifier_timeout_multiplier": null,
+  "agent_setup_timeout_multiplier": null,
+  "environment_build_timeout_multiplier": null,
+  "agent": {
+    "name": "mini-swe-agent",
+    "import_path": null,
+    "model_name": "openai/@bedrock/global.anthropic.claude-opus-4-8",
+    "skills": [],
+    "override_timeout_sec": null,
+    "override_setup_timeout_sec": null,
+    "max_timeout_sec": null,
+    "extra_allowed_hosts": [],
+    "kwargs": {
+      "version": "2.3.0",
+      "config_file": "leaderboard/2026-06-07/jobs/opus-48-mini-swe/mswea-effort.yaml"
+    },
+    "env": {},
+    "mcp_servers": []
+  },
+  "environment": {
+    "type": "modal",
+    "import_path": null,
+    "force_build": false,
+    "delete": true,
+    "cpu_enforcement_policy": "ignore",
+    "memory_enforcement_policy": "ignore",
+    "override_cpus": null,
+    "override_memory_mb": null,
+    "override_storage_mb": null,
+    "override_gpus": null,
+    "override_tpu": null,
+    "mounts": null,
+    "extra_docker_compose": [],
+    "env": {},
+    "kwargs": {
+      "app_name": "__harbor_senior-swe__",
+      "sandbox_timeout_secs": 36000,
+      "sandbox_idle_timeout_secs": 3600
+    },
+    "extra_allowed_hosts": []
+  },
+  "verifier": {
+    "override_timeout_sec": null,
+    "max_timeout_sec": null,
+    "env": {},
+    "disable": false
+  },
+  "artifacts": [],
+  "extra_instruction_paths": [],
+  "job_id": "ae4927a0-5a77-4914-a9f6-a95fbf2e499d"
+}

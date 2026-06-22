@@ -1,0 +1,17 @@
+{
+  "reward": 0.0,
+  "correctness": 0.0,
+  "verifier_score": 0.75,
+  "rubric_score": 0.3333,
+  "rubric_f2p_score": 0.0,
+  "rubric_p2p_score": 1.0,
+  "rubric_all_score": 0.8571,
+  "rubric_all_f2p_score": 0.6667,
+  "rubric_all_p2p_score": 1.0,
+  "taste_patch_bloat": 0.672,
+  "taste_practice_alignment": 3.8,
+  "taste_relative_taste": 2.6,
+  "rubric_judge_ok": 1,
+  "rubric_all_judge_ok": 1,
+  "taste_judge_ok": 1
+}

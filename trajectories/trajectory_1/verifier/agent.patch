@@ -1,0 +1,204 @@
+diff --git a/crates/turborepo-lockfiles/src/pnpm/data.rs b/crates/turborepo-lockfiles/src/pnpm/data.rs
+index d7a0a553e..571b0f52a 100644
+--- a/crates/turborepo-lockfiles/src/pnpm/data.rs
++++ b/crates/turborepo-lockfiles/src/pnpm/data.rs
+@@ -80,8 +80,6 @@ pub struct PnpmLockfile {
+         serialize_with = "serialize_optional_hashmap_as_sorted"
+     )]
+     snapshots: Option<Snapshots>,
+-    #[serde(skip)]
+-    dependency_index: HashMap<String, HashMap<String, String>>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     time: Option<Map<String, String>>,
+ }
+@@ -223,7 +221,6 @@ impl PnpmLockfile {
+     pub fn from_bytes(bytes: &[u8]) -> Result<Self, crate::Error> {
+         let mut this: Self = serde_yaml_ng::from_slice(bytes)?;
+         this.cached_version = this.compute_version();
+-        this.build_dependency_index();
+         Ok(this)
+     }
+ 
+@@ -272,29 +269,9 @@ impl PnpmLockfile {
+             }
+         }
+ 
+-        // Rebuild the dependency index after merging
+-        self.build_dependency_index();
+-
+         Ok(())
+     }
+ 
+-    fn build_dependency_index(&mut self) {
+-        let mut index = HashMap::new();
+-        if let Some(snapshots) = &self.snapshots {
+-            for (key, snapshot) in snapshots {
+-                index.insert(key.clone(), snapshot.dependencies());
+-            }
+-        }
+-        if let Some(packages) = &self.packages {
+-            for (key, entry) in packages {
+-                index
+-                    .entry(key.clone())
+-                    .or_insert_with(|| entry.snapshot.dependencies());
+-            }
+-        }
+-        self.dependency_index = index;
+-    }
+-
+     fn get_packages(&self, key: &str) -> Option<&PackageSnapshot> {
+         self.packages
+             .as_ref()
+@@ -575,10 +552,25 @@ impl crate::Lockfile for PnpmLockfile {
+         key: &str,
+     ) -> Result<Option<std::borrow::Cow<'_, std::collections::HashMap<String, String>>>, crate::Error>
+     {
+-        Ok(self
+-            .dependency_index
+-            .get(key)
+-            .map(std::borrow::Cow::Borrowed))
++        // Compute on demand instead of building (and cloning) a full index of
++        // every package's dependencies at parse time. Callers such as
++        // `all_transitive_closures` already memoize these results via their own
++        // `deps_cache`, so the only packages we ever materialize here are the
++        // ones actually reached while walking the dependency graph.
++        //
++        // Snapshots take precedence over packages for the same key, matching
++        // the lookup order used previously.
++        if let Some(snapshot) = self
++            .snapshots
++            .as_ref()
++            .and_then(|snapshots| snapshots.get(key))
++        {
++            return Ok(Some(std::borrow::Cow::Owned(snapshot.dependencies())));
++        }
++        let Some(entry) = self.packages.as_ref().and_then(|pkgs| pkgs.get(key)) else {
++            return Ok(None);
++        };
++        Ok(Some(std::borrow::Cow::Owned(entry.snapshot.dependencies())))
+     }
+ 
+     fn subgraph(
+@@ -689,7 +681,6 @@ impl crate::Lockfile for PnpmLockfile {
+             package_extensions_checksum: self.package_extensions_checksum.clone(),
+             patched_dependencies: patches,
+             snapshots: pruned_snapshots,
+-            dependency_index: HashMap::new(),
+             time: None,
+             settings: self.settings.clone(),
+             pnpmfile_checksum: self.pnpmfile_checksum.clone(),
+diff --git a/crates/turborepo-scm/src/package_deps.rs b/crates/turborepo-scm/src/package_deps.rs
+index f57ac39ad..3cd325874 100644
+--- a/crates/turborepo-scm/src/package_deps.rs
++++ b/crates/turborepo-scm/src/package_deps.rs
+@@ -201,8 +201,17 @@ impl GitRepo {
+         let extra_inputs = if include_configs { CONFIG_FILES } else { &[] };
+         let total_inputs = inputs.len() + extra_inputs.len();
+ 
++        // Exclusions are only honored by the glob walk below. If there are any
++        // exclusion patterns we must route every inclusion through the walk so
++        // that the exclusions are applied correctly. When there are none (the
++        // common case for packages that pin a handful of explicit `inputs`) we
++        // can resolve literal file paths with a single stat syscall instead of
++        // compiling a glob regex and walking a directory tree.
++        let has_exclusions = inputs.iter().any(|s| s.as_ref().starts_with('!'));
++
+         let mut inclusions = Vec::with_capacity(total_inputs);
+         let mut exclusions = Vec::with_capacity(total_inputs);
++        let mut literal_to_hash = Vec::new();
+         let mut glob_buf = String::with_capacity(package_unix_path.len() + 1 + 64);
+ 
+         let all_inputs = inputs
+@@ -216,6 +225,19 @@ impl GitRepo {
+                 glob_buf.push('/');
+                 glob_buf.push_str(exclusion.trim_start_matches('/'));
+                 exclusions.push(ValidatedGlob::from_str(&glob_buf)?);
++            } else if let Some(resolved) = (!has_exclusions && !globwalk::is_glob_pattern(raw_glob))
++                .then(|| turbopath::RelativeUnixPath::new(raw_glob))
++                .transpose()?
++                .map(|rel| full_pkg_path.join_unix_path(rel))
++                .filter(|resolved| resolved.symlink_metadata().is_ok_and(|meta| !meta.is_dir()))
++            {
++                // Literal file path (not a directory) -- resolve directly via a
++                // single stat syscall instead of compiling a glob regex and
++                // walking a directory tree. Directories are routed to the glob
++                // walk below so they expand to their contained files, matching
++                // the behavior of `get_package_file_hashes_from_inputs_and_index`.
++                let git_relative = self.root.anchor(&resolved)?.to_unix();
++                literal_to_hash.push(git_relative);
+             } else {
+                 glob_buf.push_str(package_unix_path);
+                 glob_buf.push('/');
+@@ -223,18 +245,30 @@ impl GitRepo {
+                 inclusions.push(ValidatedGlob::from_str(&glob_buf)?);
+             }
+         }
+-        let files = globwalk::globwalk(
+-            turbo_root,
+-            &inclusions,
+-            &exclusions,
+-            globwalk::WalkType::Files,
+-        )?;
+-        let mut to_hash = Vec::with_capacity(files.len());
+-        for entry in &files {
+-            to_hash.push(self.root.anchor(entry)?.to_unix());
++
++        let mut hashes = GitHashes::with_capacity(total_inputs);
++
++        // Hash any literal files discovered via direct stat.
++        if !literal_to_hash.is_empty() {
++            hash_objects(&self.root, &full_pkg_path, literal_to_hash, &mut hashes)?;
+         }
+-        let mut hashes = GitHashes::with_capacity(files.len());
+-        hash_objects(&self.root, &full_pkg_path, to_hash, &mut hashes)?;
++
++        // Only do the expensive glob walk for patterns that are actual globs
++        // (or when exclusions force every inclusion through the walk).
++        if !inclusions.is_empty() {
++            let files = globwalk::globwalk(
++                turbo_root,
++                &inclusions,
++                &exclusions,
++                globwalk::WalkType::Files,
++            )?;
++            let mut to_hash = Vec::with_capacity(files.len());
++            for entry in &files {
++                to_hash.push(self.root.anchor(entry)?.to_unix());
++            }
++            hash_objects(&self.root, &full_pkg_path, to_hash, &mut hashes)?;
++        }
++
+         Ok(hashes)
+     }
+ 
+@@ -603,6 +637,30 @@ mod tests {
+                 false,
+                 &["package.json", "turbo.json", "uncommitted-file"],
+             ),
++            // Literal file paths must resolve via the fast stat path and still
++            // produce the same hashes as a glob walk would.
++            (
++                &["committed-file", "uncommitted-file"],
++                false,
++                &[
++                    "committed-file",
++                    "uncommitted-file",
++                    "package.json",
++                    "turbo.json",
++                ],
++            ),
++            // A literal directory input must still expand to the files it
++            // contains (routed through the glob walk, not stat'd directly).
++            (
++                &["dir"],
++                false,
++                &[
++                    "package.json",
++                    "turbo.json",
++                    "dir/nested-file",
++                    "dir/ignored-file",
++                ],
++            ),
+             (
+                 &["**/*-file"],
+                 false,

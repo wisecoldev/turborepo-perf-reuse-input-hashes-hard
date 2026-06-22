@@ -1,0 +1,132 @@
+{
+  "id": "4a3d89f4-ec80-431e-9dc3-e329d8f7a376",
+  "task_name": "turborepo-perf-reuse-input-hashes-hard",
+  "trial_name": "turborepo-perf-reuse-input-hashe__vd4LHcb",
+  "trial_uri": "file:///home/ubuntu/staff-bench-dev/leaderboard/2026-06-07/jobs/opus-48-mini-swe/2026-06-08__08-03-40/turborepo-perf-reuse-input-hashe__vd4LHcb",
+  "task_id": {
+    "path": "leaderboard/2026-06-07/dataset-rebal-opus-48-mini-swe/turborepo-perf-reuse-input-hashes-hard"
+  },
+  "source": "dataset-rebal-opus-48-mini-swe",
+  "task_checksum": "dd83fd22c071489f3610d772ee1aacdc6cec05aba96cd2d972da8dd0d95adf61",
+  "config": {
+    "task": {
+      "path": "leaderboard/2026-06-07/dataset-rebal-opus-48-mini-swe/turborepo-perf-reuse-input-hashes-hard",
+      "git_url": null,
+      "git_commit_id": null,
+      "name": null,
+      "ref": null,
+      "overwrite": false,
+      "download_dir": null,
+      "source": "dataset-rebal-opus-48-mini-swe"
+    },
+    "trial_name": "turborepo-perf-reuse-input-hashe__vd4LHcb",
+    "trials_dir": "leaderboard/2026-06-07/jobs/opus-48-mini-swe/2026-06-08__08-03-40",
+    "timeout_multiplier": 2.0,
+    "agent_timeout_multiplier": null,
+    "verifier_timeout_multiplier": null,
+    "agent_setup_timeout_multiplier": null,
+    "environment_build_timeout_multiplier": null,
+    "agent": {
+      "name": "mini-swe-agent",
+      "import_path": null,
+      "model_name": "openai/@bedrock/global.anthropic.claude-opus-4-8",
+      "skills": [],
+      "override_timeout_sec": null,
+      "override_setup_timeout_sec": null,
+      "max_timeout_sec": null,
+      "extra_allowed_hosts": [],
+      "kwargs": {
+        "version": "2.3.0",
+        "config_file": "leaderboard/2026-06-07/jobs/opus-48-mini-swe/mswea-effort.yaml"
+      },
+      "env": {},
+      "mcp_servers": []
+    },
+    "environment": {
+      "type": "modal",
+      "import_path": null,
+      "force_build": false,
+      "delete": true,
+      "cpu_enforcement_policy": "ignore",
+      "memory_enforcement_policy": "ignore",
+      "override_cpus": null,
+      "override_memory_mb": null,
+      "override_storage_mb": null,
+      "override_gpus": null,
+      "override_tpu": null,
+      "mounts": null,
+      "extra_docker_compose": [],
+      "env": {},
+      "kwargs": {
+        "app_name": "__harbor_senior-swe__",
+        "sandbox_timeout_secs": 36000,
+        "sandbox_idle_timeout_secs": 3600
+      },
+      "extra_allowed_hosts": []
+    },
+    "verifier": {
+      "override_timeout_sec": null,
+      "max_timeout_sec": null,
+      "env": {},
+      "disable": false
+    },
+    "artifacts": [],
+    "extra_instruction_paths": [],
+    "job_id": "ae4927a0-5a77-4914-a9f6-a95fbf2e499d"
+  },
+  "agent_info": {
+    "name": "mini-swe-agent",
+    "version": "2.3.0",
+    "model_info": {
+      "name": "@bedrock/global.anthropic.claude-opus-4-8",
+      "provider": "openai"
+    }
+  },
+  "agent_result": {
+    "n_input_tokens": 9331803,
+    "n_cache_tokens": 0,
+    "n_output_tokens": 65127,
+    "cost_usd": 0.0,
+    "rollout_details": null,
+    "metadata": null
+  },
+  "verifier_result": {
+    "rewards": {
+      "reward": 0.0,
+      "correctness": 0.0,
+      "verifier_score": 0.75,
+      "rubric_score": 0.3333,
+      "rubric_f2p_score": 0.0,
+      "rubric_p2p_score": 1.0,
+      "rubric_all_score": 0.8571,
+      "rubric_all_f2p_score": 0.6667,
+      "rubric_all_p2p_score": 1.0,
+      "taste_patch_bloat": 0.672,
+      "taste_practice_alignment": 3.8,
+      "taste_relative_taste": 2.6,
+      "rubric_judge_ok": 1,
+      "rubric_all_judge_ok": 1,
+      "taste_judge_ok": 1
+    }
+  },
+  "exception_info": null,
+  "started_at": "2026-06-09T01:11:11.001759Z",
+  "finished_at": "2026-06-09T01:39:33.942226Z",
+  "environment_setup": {
+    "started_at": "2026-06-09T01:11:11.042017Z",
+    "finished_at": "2026-06-09T01:11:13.093005Z"
+  },
+  "agent_setup": {
+    "started_at": "2026-06-09T01:11:13.093037Z",
+    "finished_at": "2026-06-09T01:11:26.493161Z"
+  },
+  "agent_execution": {
+    "started_at": "2026-06-09T01:11:26.493255Z",
+    "finished_at": "2026-06-09T01:35:13.359649Z"
+  },
+  "verifier": {
+    "started_at": "2026-06-09T01:35:25.222833Z",
+    "finished_at": "2026-06-09T01:39:32.083767Z"
+  },
+  "step_results": null
+}

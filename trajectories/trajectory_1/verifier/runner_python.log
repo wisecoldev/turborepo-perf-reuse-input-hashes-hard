@@ -1,0 +1,14 @@
+=== STDOUT ===
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-8.4.2, pluggy-1.6.0 -- /usr/bin/python3.10
+cachedir: .pytest_cache
+rootdir: /tests/verify
+plugins: anyio-4.13.0
+collecting ... collected 2 items
+
+../../tests/verify/verify.py::test_turborepo_scm_lib_tests_pass PASSED   [ 50%]
+../../tests/verify/verify.py::test_turborepo_lockfiles_lib_tests_pass PASSED [100%]
+
+------------ generated xml file: /logs/verifier/pytest_results.xml -------------
+============================== 2 passed in 4.21s ===============================
+

@@ -1,0 +1,440 @@
+diff --git a/crates/turborepo-lockfiles/src/lib.rs b/crates/turborepo-lockfiles/src/lib.rs
+index 8e257787f..15d685fee 100644
+--- a/crates/turborepo-lockfiles/src/lib.rs
++++ b/crates/turborepo-lockfiles/src/lib.rs
+@@ -23,6 +23,7 @@ use std::{
+     any::Any,
+     borrow::Cow,
+     collections::{HashMap, HashSet},
++    sync::Arc,
+ };
+ 
+ pub use berry::{Error as BerryError, *};
+@@ -37,7 +38,7 @@ use turbopath::RelativeUnixPathBuf;
+ pub use yarn1::{Yarn1Lockfile, yarn_subgraph};
+ 
+ type ResolveCache = DashMap<String, Option<Package>>;
+-type DepsCache = DashMap<String, Option<HashMap<String, String>>>;
++type DepsCache = DashMap<String, Option<Arc<HashMap<String, String>>>>;
+ 
+ #[derive(Debug, PartialEq, Eq, Clone, PartialOrd, Ord, Hash, Serialize)]
+ pub struct Package {
+@@ -289,14 +290,14 @@ impl<L: Lockfile + ?Sized> ClosureContext<'_, L> {
+                 let deps = self
+                     .lockfile
+                     .all_dependencies(&pkg.key)?
+-                    .map(|cow| cow.into_owned());
++                    .map(|cow| Arc::new(cow.into_owned()));
+                 self.deps_cache.insert(pkg.key.clone(), deps.clone());
+                 deps
+             };
+ 
+             resolved_deps.insert(pkg);
+             if let Some(deps) = all_deps {
+-                self.walk(&deps, resolved_deps, false, false)?;
++                self.walk(deps.as_ref(), resolved_deps, false, false)?;
+             }
+         }
+ 
+diff --git a/crates/turborepo-lockfiles/src/pnpm/data.rs b/crates/turborepo-lockfiles/src/pnpm/data.rs
+index d7a0a553e..ff311b234 100644
+--- a/crates/turborepo-lockfiles/src/pnpm/data.rs
++++ b/crates/turborepo-lockfiles/src/pnpm/data.rs
+@@ -80,8 +80,6 @@ pub struct PnpmLockfile {
+         serialize_with = "serialize_optional_hashmap_as_sorted"
+     )]
+     snapshots: Option<Snapshots>,
+-    #[serde(skip)]
+-    dependency_index: HashMap<String, HashMap<String, String>>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     time: Option<Map<String, String>>,
+ }
+@@ -223,7 +221,6 @@ impl PnpmLockfile {
+     pub fn from_bytes(bytes: &[u8]) -> Result<Self, crate::Error> {
+         let mut this: Self = serde_yaml_ng::from_slice(bytes)?;
+         this.cached_version = this.compute_version();
+-        this.build_dependency_index();
+         Ok(this)
+     }
+ 
+@@ -272,29 +269,9 @@ impl PnpmLockfile {
+             }
+         }
+ 
+-        // Rebuild the dependency index after merging
+-        self.build_dependency_index();
+-
+         Ok(())
+     }
+ 
+-    fn build_dependency_index(&mut self) {
+-        let mut index = HashMap::new();
+-        if let Some(snapshots) = &self.snapshots {
+-            for (key, snapshot) in snapshots {
+-                index.insert(key.clone(), snapshot.dependencies());
+-            }
+-        }
+-        if let Some(packages) = &self.packages {
+-            for (key, entry) in packages {
+-                index
+-                    .entry(key.clone())
+-                    .or_insert_with(|| entry.snapshot.dependencies());
+-            }
+-        }
+-        self.dependency_index = index;
+-    }
+-
+     fn get_packages(&self, key: &str) -> Option<&PackageSnapshot> {
+         self.packages
+             .as_ref()
+@@ -575,10 +552,19 @@ impl crate::Lockfile for PnpmLockfile {
+         key: &str,
+     ) -> Result<Option<std::borrow::Cow<'_, std::collections::HashMap<String, String>>>, crate::Error>
+     {
+-        Ok(self
+-            .dependency_index
+-            .get(key)
+-            .map(std::borrow::Cow::Borrowed))
++        let dependencies = self
++            .snapshots
++            .as_ref()
++            .and_then(|snapshots| snapshots.get(key))
++            .map(PackageSnapshotV7::dependencies)
++            .or_else(|| {
++                self.packages
++                    .as_ref()
++                    .and_then(|packages| packages.get(key))
++                    .map(|entry| entry.snapshot.dependencies())
++            });
++
++        Ok(dependencies.map(Cow::Owned))
+     }
+ 
+     fn subgraph(
+@@ -689,7 +675,6 @@ impl crate::Lockfile for PnpmLockfile {
+             package_extensions_checksum: self.package_extensions_checksum.clone(),
+             patched_dependencies: patches,
+             snapshots: pruned_snapshots,
+-            dependency_index: HashMap::new(),
+             time: None,
+             settings: self.settings.clone(),
+             pnpmfile_checksum: self.pnpmfile_checksum.clone(),
+@@ -827,12 +812,18 @@ impl Dependency {
+ 
+ impl PackageSnapshotV7 {
+     pub fn dependencies(&self) -> HashMap<String, String> {
+-        self.dependencies
+-            .iter()
+-            .flatten()
+-            .chain(self.optional_dependencies.iter().flatten())
+-            .map(|(k, v)| (k.clone(), v.clone()))
+-            .collect()
++        let len = self.dependencies.as_ref().map_or(0, Map::len)
++            + self.optional_dependencies.as_ref().map_or(0, Map::len);
++        let mut dependencies = HashMap::with_capacity(len);
++
++        if let Some(map) = &self.dependencies {
++            dependencies.extend(map.iter().map(|(k, v)| (k.clone(), v.clone())));
++        }
++        if let Some(map) = &self.optional_dependencies {
++            dependencies.extend(map.iter().map(|(k, v)| (k.clone(), v.clone())));
++        }
++
++        dependencies
+     }
+ }
+ 
+diff --git a/crates/turborepo-scm/src/package_deps.rs b/crates/turborepo-scm/src/package_deps.rs
+index f57ac39ad..bc91138c0 100644
+--- a/crates/turborepo-scm/src/package_deps.rs
++++ b/crates/turborepo-scm/src/package_deps.rs
+@@ -2,7 +2,10 @@ use std::str::FromStr;
+ 
+ use globwalk::ValidatedGlob;
+ use tracing::{debug, warn};
+-use turbopath::{AbsoluteSystemPath, AnchoredSystemPath, PathError};
++use turbopath::{
++    AbsoluteSystemPath, AnchoredSystemPath, AnchoredSystemPathBuf, PathError, RelativeUnixPath,
++    RelativeUnixPathBuf,
++};
+ use turborepo_telemetry::events::task::{FileHashMethod, PackageTaskEventBuilder};
+ 
+ use crate::{Error, GitHashes, GitRepo, RepoGitIndex, SCM, hash_object::hash_objects};
+@@ -112,6 +115,52 @@ impl SCM {
+     }
+ }
+ 
++fn package_relative_path_for_git_path(
++    git_root: &AbsoluteSystemPath,
++    full_pkg_path: &AbsoluteSystemPath,
++    pkg_prefix: Option<&RelativeUnixPathBuf>,
++    git_relative: &RelativeUnixPathBuf,
++) -> RelativeUnixPathBuf {
++    if let Some(prefix) = pkg_prefix
++        && let Ok(stripped) = git_relative.strip_prefix(prefix)
++    {
++        return stripped;
++    }
++
++    let full_file_path = git_root.join_unix_path(git_relative);
++    AnchoredSystemPathBuf::relative_path_between(full_pkg_path, &full_file_path).to_unix()
++}
++
++fn insert_clean_index_hash(
++    repo_index: Option<&RepoGitIndex>,
++    git_root: &AbsoluteSystemPath,
++    full_pkg_path: &AbsoluteSystemPath,
++    pkg_prefix: Option<&RelativeUnixPathBuf>,
++    git_relative: &RelativeUnixPathBuf,
++    full_file_path: &AbsoluteSystemPath,
++    hashes: &mut GitHashes,
++) -> Result<bool, Error> {
++    let Some(index) = repo_index else {
++        return Ok(false);
++    };
++    let Some(hash) = index.clean_file_hash(git_relative) else {
++        return Ok(false);
++    };
++
++    // Keep explicit-input hashing behavior for symlinks unchanged. The manual
++    // content-hashing path has historically skipped or followed symlinks rather
++    // than using the git symlink blob OID, so only substitute index OIDs for
++    // regular clean files.
++    if full_file_path.symlink_metadata()?.is_symlink() {
++        return Ok(false);
++    }
++
++    let package_relative =
++        package_relative_path_for_git_path(git_root, full_pkg_path, pkg_prefix, git_relative);
++    hashes.insert(package_relative, hash);
++    Ok(true)
++}
++
+ impl GitRepo {
+     fn get_package_file_hashes<S: AsRef<str>>(
+         &self,
+@@ -131,6 +180,7 @@ impl GitRepo {
+                 package_path,
+                 inputs,
+                 true,
++                repo_index,
+             );
+         }
+ 
+@@ -185,13 +235,14 @@ impl GitRepo {
+         Ok(hashes)
+     }
+ 
+-    #[tracing::instrument(skip(self, turbo_root, inputs))]
++    #[tracing::instrument(skip(self, turbo_root, inputs, repo_index))]
+     fn get_package_file_hashes_from_inputs<S: AsRef<str>>(
+         &self,
+         turbo_root: &AbsoluteSystemPath,
+         package_path: &AnchoredSystemPath,
+         inputs: &[S],
+         include_configs: bool,
++        repo_index: Option<&RepoGitIndex>,
+     ) -> Result<GitHashes, Error> {
+         let full_pkg_path = turbo_root.resolve(package_path);
+         let package_unix_path_buf = package_path.to_unix();
+@@ -229,11 +280,26 @@ impl GitRepo {
+             &exclusions,
+             globwalk::WalkType::Files,
+         )?;
++
++        let pkg_prefix = self.root.anchor(&full_pkg_path).ok().map(|a| a.to_unix());
++        let mut hashes = GitHashes::with_capacity(files.len());
+         let mut to_hash = Vec::with_capacity(files.len());
+         for entry in &files {
+-            to_hash.push(self.root.anchor(entry)?.to_unix());
++            let git_relative = self.root.anchor(entry)?.to_unix();
++            if insert_clean_index_hash(
++                repo_index,
++                &self.root,
++                &full_pkg_path,
++                pkg_prefix.as_ref(),
++                &git_relative,
++                entry,
++                &mut hashes,
++            )? {
++                continue;
++            }
++            to_hash.push(git_relative);
+         }
+-        let mut hashes = GitHashes::with_capacity(files.len());
++
+         hash_objects(&self.root, &full_pkg_path, to_hash, &mut hashes)?;
+         Ok(hashes)
+     }
+@@ -249,6 +315,8 @@ impl GitRepo {
+         // Start with ALL files from the git index (committed + dirty).
+         let mut hashes =
+             self.get_package_file_hashes_from_index(turbo_root, package_path, repo_index)?;
++        let full_pkg_path = turbo_root.resolve(package_path);
++        let git_pkg_prefix = self.root.anchor(&full_pkg_path).ok().map(|a| a.to_unix());
+ 
+         let mut includes = Vec::new();
+         let mut excludes = Vec::new();
+@@ -272,7 +340,6 @@ impl GitRepo {
+         let pkg_prefix = package_path.to_unix();
+ 
+         if !includes.is_empty() {
+-            let full_pkg_path = turbo_root.resolve(package_path);
+             let package_unix_path = pkg_prefix.as_str();
+ 
+             static CONFIG_FILES: &[&str] = &["package.json", "turbo.json", "turbo.jsonc"];
+@@ -292,21 +359,40 @@ impl GitRepo {
+                     glob_exclusions.push(ValidatedGlob::from_str(&glob_buf)?);
+                 } else if !globwalk::is_glob_pattern(raw_glob) {
+                     // Literal file path — resolve directly via stat instead of
+-                    // compiling a glob and walking directories.
+-                    let resolved =
+-                        full_pkg_path.join_unix_path(turbopath::RelativeUnixPath::new(raw_glob)?);
+-                    if resolved.symlink_metadata().is_ok() {
+-                        let git_relative = self.root.anchor(&resolved)?.to_unix();
+-                        let pkg_relative =
+-                            turbopath::RelativeUnixPath::strip_prefix(&git_relative, &pkg_prefix)
+-                                .ok()
+-                                .map(|s| s.to_owned());
+-                        let already_known = pkg_relative
+-                            .as_ref()
+-                            .is_some_and(|rel| hashes.contains_key(rel));
+-                        if !already_known {
+-                            literal_to_hash.push(git_relative);
+-                        }
++                    // compiling a glob and walking directories. If the literal
++                    // is a directory, fall back to globwalk so it expands the
++                    // directory the same way as the non-index path.
++                    let resolved = full_pkg_path.join_unix_path(RelativeUnixPath::new(raw_glob)?);
++                    let Ok(metadata) = resolved.symlink_metadata() else {
++                        continue;
++                    };
++
++                    if metadata.is_dir() {
++                        glob_buf.push_str(package_unix_path);
++                        glob_buf.push('/');
++                        glob_buf.push_str(raw_glob.trim_start_matches('/'));
++                        glob_inclusions.push(ValidatedGlob::from_str(&glob_buf)?);
++                        continue;
++                    }
++
++                    let git_relative = self.root.anchor(&resolved)?.to_unix();
++                    let package_relative = package_relative_path_for_git_path(
++                        &self.root,
++                        &full_pkg_path,
++                        git_pkg_prefix.as_ref(),
++                        &git_relative,
++                    );
++                    if hashes.contains_key(&package_relative) {
++                        continue;
++                    }
++
++                    if !metadata.is_symlink()
++                        && let Some(hash) =
++                            repo_index.and_then(|index| index.clean_file_hash(&git_relative))
++                    {
++                        hashes.insert(package_relative, hash);
++                    } else {
++                        literal_to_hash.push(git_relative);
+                     }
+                 } else {
+                     glob_buf.push_str(package_unix_path);
+@@ -335,16 +421,29 @@ impl GitRepo {
+                 let mut to_hash = Vec::new();
+                 for entry in &files {
+                     let git_relative = self.root.anchor(entry)?.to_unix();
+-                    let pkg_relative =
+-                        turbopath::RelativeUnixPath::strip_prefix(&git_relative, &pkg_prefix)
+-                            .ok()
+-                            .map(|s| s.to_owned());
+-                    let already_known = pkg_relative
+-                        .as_ref()
+-                        .is_some_and(|rel| hashes.contains_key(rel));
+-                    if !already_known {
+-                        to_hash.push(git_relative);
++                    let package_relative = package_relative_path_for_git_path(
++                        &self.root,
++                        &full_pkg_path,
++                        git_pkg_prefix.as_ref(),
++                        &git_relative,
++                    );
++                    if hashes.contains_key(&package_relative) {
++                        continue;
+                     }
++
++                    if insert_clean_index_hash(
++                        repo_index,
++                        &self.root,
++                        &full_pkg_path,
++                        git_pkg_prefix.as_ref(),
++                        &git_relative,
++                        entry,
++                        &mut hashes,
++                    )? {
++                        continue;
++                    }
++
++                    to_hash.push(git_relative);
+                 }
+ 
+                 if !to_hash.is_empty() {
+@@ -597,6 +696,8 @@ mod tests {
+             OidHash::from_hex_str("2f26c7b914476b3c519e4f0fbc0d16c52a60d178"),
+         );
+ 
++        let repo_index = RepoGitIndex::new(&git)?;
++
+         let input_tests: &[(&[&str], bool, &[&str])] = &[
+             (
+                 &["uncommitted-file"],
+@@ -714,6 +815,17 @@ mod tests {
+                 )
+                 .unwrap();
+             assert_eq!(hashes, expected);
++
++            let hashes_with_index = git
++                .get_package_file_hashes(
++                    &repo_root,
++                    &package_path,
++                    inputs,
++                    *include_default_files,
++                    Some(&repo_index),
++                )
++                .unwrap();
++            assert_eq!(hashes_with_index, expected);
+         }
+         Ok(())
+     }
+diff --git a/crates/turborepo-scm/src/repo_index.rs b/crates/turborepo-scm/src/repo_index.rs
+index 3daf67907..1bc89d970 100644
+--- a/crates/turborepo-scm/src/repo_index.rs
++++ b/crates/turborepo-scm/src/repo_index.rs
+@@ -225,6 +225,28 @@ impl RepoGitIndex {
+         Ok(())
+     }
+ 
++    /// Return the cached blob hash for an exact git-root-relative path when the
++    /// repo index proved the working-tree file is clean.
++    ///
++    /// `None` means the caller must hash the file contents (the path is dirty,
++    /// untracked/ignored, absent from the index, or otherwise unknown to this
++    /// index). This is intentionally conservative so callers can use it as an
++    /// optimization without changing the set of files they hash.
++    pub fn clean_file_hash(&self, path: &RelativeUnixPathBuf) -> Option<OidHash> {
++        if self
++            .status_entries
++            .binary_search_by(|entry| entry.path.cmp(path))
++            .is_ok()
++        {
++            return None;
++        }
++
++        self.ls_tree_hashes
++            .binary_search_by(|(entry_path, _)| entry_path.cmp(path))
++            .ok()
++            .map(|idx| self.ls_tree_hashes[idx].1)
++    }
++
+     /// Extract hashes for a single package from the cached repo-wide data.
+     ///
+     /// Returns `(hashes, to_hash)` where:

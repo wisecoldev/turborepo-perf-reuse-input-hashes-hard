@@ -1,0 +1,129 @@
+{
+  "reward": 1.0,
+  "correctness": 1.0,
+  "verifier": {
+    "passed": 4,
+    "total": 4,
+    "all_pass": true,
+    "tests": {
+      "python::test_turborepo_scm_lib_tests_pass": {
+        "pass": true
+      },
+      "python::test_turborepo_lockfiles_lib_tests_pass": {
+        "pass": true
+      },
+      "rust::explicit_input_path_skips_file_reads_with_index": {
+        "pass": true
+      },
+      "rust::with_index_matches_without_index_for_explicit_inputs": {
+        "pass": true
+      }
+    }
+  },
+  "rubric": {
+    "score": 1.0,
+    "fail_to_pass_score": 1.0,
+    "pass_to_pass_score": 1.0,
+    "status": "ok",
+    "agent_addressed_redundant_input_hashing": 1.0,
+    "agent_addressed_lockfile_allocator_churn": 1.0,
+    "optimization_does_not_break_status_or_dirty_handling": 1.0
+  },
+  "taste": {
+    "patch_bloat": {
+      "agent_sloc": 218,
+      "agent_files": 4,
+      "agent_hunks": 21,
+      "oracle_sloc": 137,
+      "oracle_files": 3,
+      "oracle_hunks": 9,
+      "bloat_ratio": 1.591,
+      "agent_sloc_unfiltered": 218,
+      "agent_files_unfiltered": 4,
+      "oracle_sloc_unfiltered": 137,
+      "oracle_files_unfiltered": 3,
+      "bloat_ratio_unfiltered": 1.591,
+      "agent_files_dropped": [],
+      "oracle_files_dropped": []
+    },
+    "patch_classifications": {
+      "agent": [
+        {
+          "path": "crates/turborepo-lockfiles/src/lib.rs",
+          "category": "behavioral",
+          "rationale": "Production source code that implements lockfile parsing logic consumed at runtime by the turborepo application."
+        },
+        {
+          "path": "crates/turborepo-lockfiles/src/pnpm/data.rs",
+          "category": "behavioral",
+          "rationale": "Production source code implementing pnpm lockfile data structures and parsing used by the runtime lockfile handler."
+        },
+        {
+          "path": "crates/turborepo-scm/src/package_deps.rs",
+          "category": "behavioral",
+          "rationale": "Production source code implementing SCM-based package dependency tracking logic that affects shipped runtime behavior."
+        },
+        {
+          "path": "crates/turborepo-scm/src/repo_index.rs",
+          "category": "behavioral",
+          "rationale": "Production source code implementing repository indexing for the SCM module used at runtime."
+        }
+      ],
+      "oracle": [
+        {
+          "path": "crates/turborepo-lockfiles/src/pnpm/data.rs",
+          "category": "behavioral",
+          "rationale": "This is production source code for parsing PNPM lockfile data in the turborepo crate."
+        },
+        {
+          "path": "crates/turborepo-scm/src/package_deps.rs",
+          "category": "behavioral",
+          "rationale": "This is production source code for handling package dependencies in the turborepo SCM module."
+        },
+        {
+          "path": "crates/turborepo-scm/src/repo_index.rs",
+          "category": "behavioral",
+          "rationale": "This is new production source code for repository indexing functionality in the turborepo SCM module."
+        }
+      ]
+    },
+    "taste": {
+      "practice_alignment_score": 2.8,
+      "relative_taste_score": 2.2,
+      "pa_style_consistency": 3,
+      "pa_pattern_adherence": 2,
+      "pa_library_usage": 4,
+      "pa_abstraction_level": 2,
+      "pa_documentation_fit": 3,
+      "rt_minimality": 2,
+      "rt_approach_quality": 2,
+      "rt_hygiene": 2,
+      "rt_fluency": 3,
+      "rt_craftsmanship": 2
+    }
+  },
+  "taste_rationales": {
+    "pa_style_consistency_rationale": "The agent's code is generally well-formatted and follows Rust conventions, but introduces free functions outside `impl` blocks where the codebase pattern is to add methods to relevant types. The truncated patch also raises concerns about completeness.",
+    "pa_pattern_adherence_rationale": "The oracle clearly shows the pattern is to add methods inside `impl GitRepo` and extend `RepoGitIndex` with new APIs; the agent instead adds free functions outside the impl block and skips adding `partition_existing_paths_for_hashing` entirely. The unnecessary `Arc` wrapping in `lib.rs` also doesn't follow the codebase's existing patterns.",
+    "pa_library_usage_rationale": "The agent uses the same libraries and APIs (turbopath, globwalk, etc.) without introducing alternatives. The `Arc` usage is from std and technically valid, though unnecessary per the oracle.",
+    "pa_abstraction_level_rationale": "The agent's per-file callback approach for index hashing is a lower-level, less cohesive abstraction than the oracle's batch `partition_existing_paths_for_hashing` on `RepoGitIndex`. The agent also fails to add the key method to `RepoGitIndex`, missing the right abstraction boundary entirely.",
+    "pa_documentation_fit_rationale": "The agent includes inline comments explaining the symlink behavior, which matches the project's style of commenting non-obvious logic. However, it lacks the doc-comment style seen on the oracle's `partition_existing_paths_for_hashing` method.",
+    "rt_minimality_rationale": "The agent introduces unnecessary changes \u2014 the `Arc` wrapping in `lib.rs` is entirely absent from the oracle and adds complexity without benefit. The removal of `dependency_index` is a more invasive change than the oracle's conservative capacity-hint approach.",
+    "rt_approach_quality_rationale": "The agent's per-entry `clean_file_hash` approach is architecturally weaker than the oracle's batch partitioning via `partition_existing_paths_for_hashing`, and the patch is truncated/incomplete suggesting the literal-file and glob-walk call sites were not properly updated. The `Arc` change in `lib.rs` solves a problem the oracle didn't consider necessary to solve.",
+    "rt_hygiene_rationale": "The patch is visibly truncated mid-function (`if metadata.`), meaning it is incomplete and would not compile as-is. The `Arc` wrapping and removal of `dependency_index` introduce changes the oracle explicitly avoided, indicating scope creep.",
+    "rt_fluency_rationale": "The agent demonstrates reasonable understanding of the codebase domain \u2014 git index hashing, pnpm lockfile structure \u2014 and uses turbopath APIs correctly where present. However, missing `partition_existing_paths_for_hashing` shows incomplete understanding of the intended extension point.",
+    "rt_craftsmanship_rationale": "A senior maintainer would not accept this patch: it is truncated/incomplete, introduces unnecessary `Arc` complexity, removes the `dependency_index` more aggressively than needed, and misses the key architectural addition to `RepoGitIndex`. The oracle's approach is cleaner, more minimal, and more consistent with codebase patterns."
+  },
+  "rubric_all": {
+    "rubric_score": 1.0,
+    "fail_to_pass_score": 1.0,
+    "pass_to_pass_score": 1.0,
+    "when_`turbo`_hashes_a_package's_input_files_for_an\nexplicit-": 1.0,
+    "the_agent's_diff_substantively_addresses_the_redundant\ninput": 1.0,
+    "the_agent's_diff_identifies_and_reduces_allocator_churn_in\np": 1.0,
+    "the_optimization_preserves_correctness._with-index_and\nwitho": 1.0,
+    "the_pre-existing_`turborepo-scm`_unit-test_suite_continues\nt": 1.0,
+    "the_pre-existing_`turborepo-lockfiles`_unit-test_suite\nconti": 1.0,
+    "the_optimization_correctly_distinguishes_clean_tracked_files": 1.0
+  }
+}

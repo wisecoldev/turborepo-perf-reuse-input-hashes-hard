@@ -1,0 +1,77 @@
+[main fe2d2db29] agent changes
+ 2 files changed, 88 insertions(+), 39 deletions(-)
+    Finished `test` profile [unoptimized] target(s) in 0.57s
+  Executable unittests src/lib.rs (target/debug/deps/turborepo_scm-73a4372dab2a5a57)
+    Finished `test` profile [unoptimized] target(s) in 0.35s
+  Executable unittests src/lib.rs (target/debug/deps/turborepo_lockfiles-0326736c5b12ed15)
+total 2803633
+drwxr-xr-x 1 root root   531800 Jun  9 01:34 .
+drwxr-xr-x 1 root root      320 Jun  9 01:33 ..
+-rw-r--r-- 1 root root     2815 Jun  9 01:18 addr2line-00b1690c8afe379a.d
+-rw-r--r-- 1 root root     2094 Jun  9 01:34 addr2line-a88b56c8710f4fbb.d
+Rubric judge (agentic): 2 changed files, 2 extra reference files
+    read_file: crates/turborepo-scm/src/package_deps.rs
+    read_file: crates/turborepo-lockfiles/src/pnpm/data.rs
+  [rubric turn 0] stop=tool_use tools=2
+    read_file: crates/turborepo-scm/src/repo_index.rs
+    read_file: crates/turborepo-scm/src/hash_object.rs
+  [rubric turn 1] stop=tool_use tools=2
+    submit_scores: 3 criteria
+  [rubric turn 2] stop=tool_use tools=1
+LLM judge complete. fail_to_pass=0.00 pass_to_pass=1.00 rubric=0.33 (3 criteria)
+  [F-] agent_addressed_redundant_input_hashing: The agent's changes to `get_package_file_hashes_from_inputs` only add a fast path for literal file paths (avoiding a glob walk via direct stat), but still unconditionally call `hash_objects` for every matched file. There is no integration with `RepoGitIndex`'s `ls_tree_hashes` to skip reading files whose OIDs are already known for clean tracked files. The explicit-inputs path (`!include_default_files`) passes `repo_index: None` to the function signature and never uses `RepoGitIndex` at all. The `get_package_file_hashes_from_inputs_and_index` function (for `include_default_files=true`) does have an `already_known` check, but the rubric specifically targets the pure explicit-inputs path, which remains unaddressed.
+  [F-] agent_addressed_lockfile_allocator_churn: The agent removed the `dependency_index` field and `build_dependency_index` function entirely, replacing them with an on-demand `all_dependencies()` computation. However, the `PackageSnapshotV7::dependencies()` method (line 820-827 of data.rs) creates a new `HashMap` via `.collect()` without any `with_capacity()` presizing, despite the upper bound being knowable from `dependencies.len() + optional_dependencies.len()`. No new presized HashMap allocations were added anywhere in the lockfile parsing path.
+  [P+] optimization_does_not_break_status_or_dirty_handling: Since the agent did not implement RepoGitIndex-based OID reuse in the explicit-inputs path, there is no new logic that could misattribute stale ls-tree OIDs to dirty/deleted/untracked files. The agent's only structural change to the inputs path is using `symlink_metadata()` to identify literal file paths and route them to `hash_objects` (which reads actual file content). Files that fail the stat check are correctly routed through the glob walk. No dirty-file handling regression was introduced.
+Rubric judge (agentic): 2 changed files, 2 extra reference files
+    read_file: crates/turborepo-scm/src/package_deps.rs
+    read_file: crates/turborepo-lockfiles/src/pnpm/data.rs
+  [rubric turn 0] stop=tool_use tools=2
+    read_file: crates/turborepo-scm/src/repo_index.rs
+    read_file: crates/turborepo-scm/src/hash_object.rs
+  [rubric turn 1] stop=tool_use tools=2
+    read_file: crates/turborepo-scm/src/package_deps.rs [275-412]
+  [rubric turn 2] stop=tool_use tools=1
+    submit_scores: 7 criteria
+  [rubric turn 3] stop=tool_use tools=1
+LLM judge complete. fail_to_pass=0.67 pass_to_pass=1.00 rubric=0.86 (7 criteria)
+  [F+] when_`turbo`_hashes_a_package's_input_files_for_an
+explicit-: The agent implemented get_package_file_hashes_from_inputs_and_index which starts by collecting all index hashes (including hashing modified/dirty files), then checks `already_known` before calling hash_objects for each explicit input. Clean tracked files that are already in the index map are skipped, avoiding redundant I/O.
+  [F+] the_agent's_diff_substantively_addresses_the_redundant
+input: The new get_package_file_hashes_from_inputs_and_index function first gets all package hashes from the index (reusing OIDs for clean tracked files), then only calls hash_objects for files not already known. The `already_known` check (hashes.contains_key(rel)) is the core mechanism that avoids re-reading clean tracked files.
+  [F-] the_agent's_diff_identifies_and_reduces_allocator_churn_in
+p: The agent removed the pre-built dependency_index from PnpmLockfile (moving to compute-on-demand), but did NOT add with_capacity presizing to PackageSnapshotV7::dependencies() or any equivalent HashMap allocation in the pnpm dependency path. The collect() call in dependencies() at line 820-828 still allocates without a capacity hint.
+  [P+] the_optimization_preserves_correctness._with-index_and
+witho: The implementation correctly handles tracked, untracked, and parent-directory files. It starts with index hashes (covering committed files), hashes modified/untracked files that the index flags as needing hashing, and routes directory inputs through the glob walk rather than stat. New test cases verify literal file paths and directory inputs produce correct results.
+  [P+] the_pre-existing_`turborepo-scm`_unit-test_suite_continues
+t: The existing test cases in test_get_package_deps remain intact and are extended with new cases. The get_package_file_hashes_from_inputs function (used when include_default_files=false) is also modified but tested. The existing logic for exclusion handling, glob patterns, and parent-directory traversal is preserved.
+  [P+] the_pre-existing_`turborepo-lockfiles`_unit-test_suite
+conti: The dependency_index removal replaces the pre-built index with compute-on-demand lookups in all_dependencies, maintaining the same lookup order (snapshots take precedence over packages). The existing test suite tests pnpm parsing, subgraph, and merge operations which are all preserved. No behavioral regressions visible in the implementation.
+  [P+] the_optimization_correctly_distinguishes_clean_tracked_files: The implementation correctly distinguishes file states: get_package_file_hashes_from_index already produces correct hashes by using the RepoGitIndex which: keeps clean tracked files' OIDs from ls_tree_hashes, removes deleted files from the hash map, and hashes modified/untracked files via hash_objects. The already_known check then only skips files already correctly resolved, not stale entries.
+  [taste turn 0] stop=tool_use tools=2
+  [taste turn 1] stop=tool_use tools=2
+  [taste turn 2] stop=tool_use tools=2
+  [taste turn 3] stop=tool_use tools=2
+  [taste turn 4] stop=tool_use tools=2
+  [taste turn 5] stop=tool_use tools=2
+  [taste turn 6] stop=tool_use tools=2
+  [taste turn 7] stop=tool_use tools=1
+  [taste turn 8] stop=tool_use tools=2
+  [taste turn 9] stop=tool_use tools=2
+  [taste turn 10] stop=tool_use tools=1
+  [taste turn 11] stop=tool_use tools=1
+  [taste turn 12] stop=tool_use tools=1
+  [taste turn 13] stop=tool_use tools=1
+  [taste turn 14] stop=end_turn tools=0
+Patch bloat: agent=92 SLOC / oracle=137 SLOC → ratio=0.672
+Taste: practice_alignment=3.8/5 relative_taste=2.6/5
+  [Practice] style_consistency=4/5: The agent's code follows Rust idioms, uses `if let Some`, `?` operator, and `and_then` chains consistent with the codebase. Minor style differences like using `Cow::Owned` vs the oracle's approach, but overall fits well.
+  [Practice] pattern_adherence=3/5: The agent removes `build_dependency_index` entirely and computes on-demand rather than following the existing pattern of keeping the index and optimizing it. The `package_deps.rs` changes partially follow patterns but miss the established `RepoGitIndex` integration pattern.
+  [Practice] library_usage=5/5: No new libraries introduced; uses the same `globwalk`, `turbopath`, and standard library types already in use.
+  [Practice] abstraction_level=3/5: The on-demand computation in `all_dependencies()` is a reasonable abstraction, but removing the index entirely is a different approach than the codebase's pattern of pre-building indexes. Missing the `extend_hashes_from_candidates` helper that would have matched the oracle's abstraction level.
+  [Practice] documentation_fit=4/5: The agent adds block comments explaining optimization rationale (e.g., fast-path stat, exclusion handling) that match the codebase's inline `//` comment style. Comments are clear and purposeful.
+  [Taste] minimality=3/5: The agent's changes in `data.rs` are actually smaller in line count but architecturally different. In `package_deps.rs`, the changes are reasonably focused but miss the deeper `repo_index` threading that the oracle adds.
+  [Taste] approach_quality=2/5: The agent's on-demand lookup in `data.rs` avoids pre-building the index but at the cost of potentially re-computing dependencies repeatedly (though callers do memoize). More critically, the agent misses the core optimization: passing `repo_index` through and using `partition_existing_paths_for_hashing` to reuse cached blob OIDs for clean files.
+  [Taste] hygiene=3/5: No shortcuts or workarounds introduced; the literal path fast-path is clean. However, the `with_capacity` optimization in `PackageSnapshotV7::dependencies()` is missing, which was the targeted allocation optimization.
+  [Taste] fluency=3/5: The agent understands the domain well enough to implement a literal-path fast-path and adjust the dependency lookup pattern. However, it doesn't understand or leverage the `RepoGitIndex` caching infrastructure that the oracle fully exploits.
+  [Taste] craftsmanship=2/5: The agent's solution is incomplete — it misses the `repo_index` threading, `partition_existing_paths_for_hashing`, `extend_hashes_from_candidates`, `git_relative_to_package_relative`, and `with_capacity` in `PackageSnapshotV7::dependencies()`. A senior maintainer would want the full integration with the cached index, not just the partial fast-path.
+Taste evaluation complete.

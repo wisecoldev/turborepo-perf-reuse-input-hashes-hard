@@ -1,0 +1,20 @@
+{
+  "passed": 3,
+  "total": 4,
+  "all_pass": false,
+  "tests": {
+    "python::test_turborepo_scm_lib_tests_pass": {
+      "pass": true
+    },
+    "python::test_turborepo_lockfiles_lib_tests_pass": {
+      "pass": true
+    },
+    "rust::explicit_input_path_skips_file_reads_with_index": {
+      "pass": false,
+      "failure": "FAILED"
+    },
+    "rust::with_index_matches_without_index_for_explicit_inputs": {
+      "pass": true
+    }
+  }
+}

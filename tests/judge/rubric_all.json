@@ -1,0 +1,40 @@
+{
+  "files": [
+    "crates/turborepo-scm/src/repo_index.rs",
+    "crates/turborepo-scm/src/package_deps.rs",
+    "crates/turborepo-scm/src/hash_object.rs",
+    "crates/turborepo-lockfiles/src/pnpm/data.rs"
+  ],
+  "fail_to_pass": [
+    {
+      "name": "when_`turbo`_hashes_a_package's_input_files_for_an\nexplicit-",
+      "description": "When `turbo` hashes a package's input files for an\nexplicit-`inputs` configuration with a populated repo-wide git index\nalready in hand, the file-hashing call must not re-read the contents of\nfiles it already knows to be clean tracked. Pre-fix the explicit-input\nbranch unconditionally streams every matched file through the blob-hash\npath; post-fix it skips the I/O for clean tracked files and only hashes\nthe residual (dirty, untracked, gitignored-but-explicitly-included)."
+    },
+    {
+      "name": "the_agent's_diff_substantively_addresses_the_redundant\ninput",
+      "description": "The agent's diff substantively addresses the redundant\ninput-file hashing on the explicit-`inputs` path by reusing OIDs\nalready known to the repo-wide git index for clean tracked files.\nAcceptable mechanisms include a partition helper on `RepoGitIndex`,\nan inline binary-search check in `package_deps.rs`, a `hash_objects`\nskip-list parameter, or any equivalent restructuring that achieves\n\"don't read the file if we already know its OID\". Identifier names\nand module placement are immaterial. Bumping rayon thread counts,\nincreasing `BUF_SIZE`, caching results across calls, or other\nmicro-optimizations that still read the file contents do NOT satisfy\nthis \u2014 the behavioral verifier catches them."
+    },
+    {
+      "name": "the_agent's_diff_identifies_and_reduces_allocator_churn_in\np",
+      "description": "The agent's diff identifies and reduces allocator churn in\npnpm lockfile parsing \u2014 specifically by presizing one or more `HashMap`\nallocations in the dependency-index build path or in\n`PackageSnapshotV7::dependencies` (or equivalent). Acceptable mechanisms\ninclude `HashMap::with_capacity(snapshots.len() + packages.len())` or\nany reasonable upper-bound estimate. The exact formula does not matter."
+    }
+  ],
+  "pass_to_pass": [
+    {
+      "name": "the_optimization_preserves_correctness._with-index_and\nwitho",
+      "description": "The optimization preserves correctness. With-index and\nwithout-index paths return identical hash maps for explicit inputs that\ninclude tracked, untracked, and parent-directory files."
+    },
+    {
+      "name": "the_pre-existing_`turborepo-scm`_unit-test_suite_continues\nt",
+      "description": "The pre-existing `turborepo-scm` unit-test suite continues\nto pass. Guards against accidental regressions in path stripping, status\nhandling, untracked-file detection, gitignore semantics, and parent-\ndirectory glob behavior \u2014 all of which interact with the input-hashing\noptimization."
+    },
+    {
+      "name": "the_pre-existing_`turborepo-lockfiles`_unit-test_suite\nconti",
+      "description": "The pre-existing `turborepo-lockfiles` unit-test suite\ncontinues to pass. Guards the lockfile presize fix against any\nbehavioral change in pnpm dependency parsing."
+    },
+    {
+      "name": "the_optimization_correctly_distinguishes_clean_tracked_files",
+      "description": "The optimization correctly distinguishes clean tracked files\nfrom modified, deleted, or untracked files. Files in the input match\nset that are status-modified, status-deleted, or absent from the index\nmust still be hashed via the file-content path \u2014 they must not silently\ninherit stale ls-tree OIDs."
+    }
+  ]
+}

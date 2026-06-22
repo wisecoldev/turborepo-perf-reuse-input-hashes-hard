@@ -1,0 +1,14 @@
+    read_file: crates/turborepo-scm/src/repo_index.rs
+    read_file: crates/turborepo-scm/src/package_deps.rs
+  [rubric turn 0] stop=tool_use tools=2
+    read_file: crates/turborepo-lockfiles/src/lib.rs [1-100]
+    read_file: crates/turborepo-lockfiles/src/pnpm/data.rs [70-120]
+  [rubric turn 1] stop=tool_use tools=2
+    read_file: crates/turborepo-lockfiles/src/pnpm/data.rs [800-870]
+    read_file: crates/turborepo-scm/src/hash_object.rs
+  [rubric turn 2] stop=tool_use tools=2
+    read_file: crates/turborepo-lockfiles/src/pnpm/data.rs [540-590]
+    read_file: crates/turborepo-lockfiles/src/lib.rs [270-320]
+  [rubric turn 3] stop=tool_use tools=2
+    submit_scores: 7 criteria
+  [rubric turn 4] stop=tool_use tools=1

@@ -1,0 +1,68 @@
+=== STDOUT ===
+
+running 2 tests
+test explicit_input_path_skips_file_reads_with_index ... ok
+test with_index_matches_without_index_for_explicit_inputs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+
+=== STDERR ===
+ble-atomic v1.13.1
+       Fresh capnpc v0.24.1
+       Fresh tokio-tungstenite v0.26.2
+       Fresh async-graphql-parser v7.0.17
+       Fresh async-graphql-derive v7.0.17
+       Fresh ratatui v0.30.0
+       Fresh axum-core v0.5.2
+       Fresh tui-term v0.3.1
+       Fresh gix-fs v0.19.1
+       Fresh handlebars v5.1.2
+       Fresh tokio-util v0.7.10
+       Fresh serde_path_to_error v0.1.16
+       Fresh dirs-sys-next v0.1.2
+       Fresh static_assertions_next v1.1.2
+       Fresh matchit v0.8.4
+       Fresh bitflags v1.3.2
+       Fresh futures-timer v3.0.3
+       Fresh shell-words v1.1.0
+       Fresh unit-prefix v0.5.2
+       Fresh gix-tempfile v21.0.1
+       Fresh rustc_version_runtime v0.2.1
+       Fresh turborepo-vt100 v0.15.2 (/repo/turborepo/crates/turborepo-vt100)
+       Fresh gix-revwalk v0.27.0
+       Fresh turborepo-vercel-api v0.1.0 (/repo/turborepo/crates/turborepo-vercel-api)
+       Fresh indicatif v0.18.3
+       Fresh reqwest v0.12.28
+       Fresh async-graphql v7.0.17
+       Fresh dialoguer v0.12.0
+       Fresh nix v0.26.2
+       Fresh dirs-next v2.0.0
+       Fresh axum v0.8.4
+       Fresh pathdiff v0.2.1
+       Fresh hex v0.4.3
+       Fresh gix-traverse v0.53.0
+       Fresh gix-lock v21.0.1
+       Fresh sha2 v0.10.8
+       Fresh uuid v1.19.0
+       Fresh globset v0.4.14
+       Fresh gix-bitmap v0.2.16
+       Fresh turborepo-api-client v0.1.0 (/repo/turborepo/crates/turborepo-api-client)
+       Fresh config v0.13.4
+       Fresh turborepo-ui v0.1.0 (/repo/turborepo/crates/turborepo-ui)
+       Fresh turborepo-dirs v0.1.0 (/repo/turborepo/crates/turborepo-dirs)
+       Fresh test-case-core v3.3.1
+       Fresh filetime v0.2.27
+       Fresh xxhash-rust v0.8.15
+       Fresh turborepo-ai-agents v0.1.0 (/repo/turborepo/crates/turborepo-ai-agents)
+       Fresh ignore v0.4.22
+       Fresh test-case-macros v3.3.1
+       Fresh turborepo-hash v0.1.0 (/repo/turborepo/crates/turborepo-hash)
+       Fresh gix-index v0.47.0
+       Fresh turborepo-telemetry v0.1.0 (/repo/turborepo/crates/turborepo-telemetry)
+       Fresh test-case v3.3.1
+   Compiling turborepo-scm v0.1.0 (/repo/turborepo/crates/turborepo-scm)
+     Running `/usr/local/rustup/toolchains/nightly-2026-01-16-x86_64-unknown-linux-gnu/bin/rustc --crate-name verify_perf_test --edition=2024 crates/turborepo-scm/tests/verify_perf_test.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs '--allow=clippy::too_many_arguments' --check-cfg 'cfg(debug_assert)' --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=2906f5af040356d8 -C extra-filename=-6f23b380d39f4837 --out-dir /repo/turborepo/target/debug/deps -C incremental=/repo/turborepo/target/debug/incremental -C strip=debuginfo -L dependency=/repo/turborepo/target/debug/deps --extern bstr=/repo/turborepo/target/debug/deps/libbstr-47d6a6678f100587.rlib --extern gix_index=/repo/turborepo/target/debug/deps/libgix_index-313a9dba7d1d3558.rlib --extern gix_object=/repo/turborepo/target/debug/deps/libgix_object-3be74058d31e36bc.rlib --extern globwalk=/repo/turborepo/target/debug/deps/libglobwalk-b40b2947d409f79e.rlib --extern hex=/repo/turborepo/target/debug/deps/libhex-c71baa32b86da3d9.rlib --extern ignore=/repo/turborepo/target/debug/deps/libignore-93a99ab6fec613ce.rlib --extern nom=/repo/turborepo/target/debug/deps/libnom-854cf761a32c4a9e.rlib --extern rayon=/repo/turborepo/target/debug/deps/librayon-bbdd397db7a0329f.rlib --extern serde=/repo/turborepo/target/debug/deps/libserde-287f8da9d9f0cd0a.rlib --extern serde_json=/repo/turborepo/target/debug/deps/libserde_json-61fc73af93114b46.rlib --extern sha1=/repo/turborepo/target/debug/deps/libsha1-81ecb61b331f0ac6.rlib --extern tempfile=/repo/turborepo/target/debug/deps/libtempfile-a5ed5af49ca97bff.rlib --extern test_case=/repo/turborepo/target/debug/deps/libtest_case-7c9404221a174aac.rlib --extern thiserror=/repo/turborepo/target/debug/deps/libthiserror-9ce3f568cd1b0d89.rlib --extern tracing=/repo/turborepo/target/debug/deps/libtracing-2aa85fc086c62f92.rlib --extern turbopath=/repo/turborepo/target/debug/deps/libturbopath-c3c50748c24f8bc2.rlib --extern turborepo_ci=/repo/turborepo/target/debug/deps/libturborepo_ci-39604d2efe828947.rlib --extern turborepo_hash=/repo/turborepo/target/debug/deps/libturborepo_hash-bb8f4dabf1c1e031.rlib --extern turborepo_scm=/repo/turborepo/target/debug/deps/libturborepo_scm-a4880998e933652e.rlib --extern turborepo_telemetry=/repo/turborepo/target/debug/deps/libturborepo_telemetry-c2e16fb3e2ff04f7.rlib --extern wax=/repo/turborepo/target/debug/deps/libwax-deb09e5779988fc0.rlib --extern which=/repo/turborepo/target/debug/deps/libwhich-626314886b971c9a.rlib --cfg tokio_unstable -Zshare-generics=y -Zthreads=8 -Csymbol-mangling-version=v0 -Clink-arg=-fuse-ld=lld`
+    Finished `test` profile [unoptimized] target(s) in 2.21s
+     Running `/repo/turborepo/target/debug/deps/verify_perf_test-6f23b380d39f4837 --test-threads=1`
+

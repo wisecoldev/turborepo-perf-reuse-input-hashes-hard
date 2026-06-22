@@ -1,0 +1,9 @@
+    read_file: crates/turborepo-scm/src/repo_index.rs
+    read_file: crates/turborepo-lockfiles/src/pnpm/data.rs
+  [rubric turn 0] stop=tool_use tools=2
+    read_file: crates/turborepo-scm/src/package_deps.rs [1-180]
+  [rubric turn 1] stop=tool_use tools=1
+    read_file: crates/turborepo-scm/src/package_deps.rs [180-450]
+  [rubric turn 2] stop=tool_use tools=1
+    submit_scores: 3 criteria
+  [rubric turn 3] stop=tool_use tools=1

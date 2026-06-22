@@ -1,0 +1,132 @@
+{
+  "id": "4cca0cac-b622-45ce-8d08-0d75e9c9fa90",
+  "task_name": "turborepo-perf-reuse-input-hashes-hard",
+  "trial_name": "turborepo-perf-reuse-input-hashe__2VHvhzx",
+  "trial_uri": "file:///home/ubuntu/staff-bench-dev/leaderboard/2026-06-07/jobs/gpt-5-5-mini-swe/2026-06-10__06-06-54/turborepo-perf-reuse-input-hashe__2VHvhzx",
+  "task_id": {
+    "path": "leaderboard/2026-06-07/dataset-gpt55-100/turborepo-perf-reuse-input-hashes-hard"
+  },
+  "source": "dataset-gpt55-100",
+  "task_checksum": "dd83fd22c071489f3610d772ee1aacdc6cec05aba96cd2d972da8dd0d95adf61",
+  "config": {
+    "task": {
+      "path": "leaderboard/2026-06-07/dataset-gpt55-100/turborepo-perf-reuse-input-hashes-hard",
+      "git_url": null,
+      "git_commit_id": null,
+      "name": null,
+      "ref": null,
+      "overwrite": false,
+      "download_dir": null,
+      "source": "dataset-gpt55-100"
+    },
+    "trial_name": "turborepo-perf-reuse-input-hashe__2VHvhzx",
+    "trials_dir": "leaderboard/2026-06-07/jobs/gpt-5-5-mini-swe/2026-06-10__06-06-54",
+    "timeout_multiplier": 4.0,
+    "agent_timeout_multiplier": null,
+    "verifier_timeout_multiplier": null,
+    "agent_setup_timeout_multiplier": null,
+    "environment_build_timeout_multiplier": null,
+    "agent": {
+      "name": "mini-swe-agent",
+      "import_path": null,
+      "model_name": "openai/@openai/gpt-5.5",
+      "skills": [],
+      "override_timeout_sec": null,
+      "override_setup_timeout_sec": null,
+      "max_timeout_sec": null,
+      "extra_allowed_hosts": [],
+      "kwargs": {
+        "version": "2.3.0",
+        "config_file": "leaderboard/2026-06-07/jobs/gpt-5-5-mini-swe/mswea-effort.yaml"
+      },
+      "env": {},
+      "mcp_servers": []
+    },
+    "environment": {
+      "type": "modal",
+      "import_path": null,
+      "force_build": false,
+      "delete": true,
+      "cpu_enforcement_policy": "ignore",
+      "memory_enforcement_policy": "ignore",
+      "override_cpus": null,
+      "override_memory_mb": null,
+      "override_storage_mb": null,
+      "override_gpus": null,
+      "override_tpu": null,
+      "mounts": null,
+      "extra_docker_compose": [],
+      "env": {},
+      "kwargs": {
+        "app_name": "__harbor_senior-swe__",
+        "sandbox_timeout_secs": 50400,
+        "sandbox_idle_timeout_secs": 3600
+      },
+      "extra_allowed_hosts": []
+    },
+    "verifier": {
+      "override_timeout_sec": null,
+      "max_timeout_sec": null,
+      "env": {},
+      "disable": false
+    },
+    "artifacts": [],
+    "extra_instruction_paths": [],
+    "job_id": "e1f783dd-dfdc-4cc1-b19f-65a7b9c3ac6a"
+  },
+  "agent_info": {
+    "name": "mini-swe-agent",
+    "version": "2.3.0",
+    "model_info": {
+      "name": "@openai/gpt-5.5",
+      "provider": "openai"
+    }
+  },
+  "agent_result": {
+    "n_input_tokens": 0,
+    "n_cache_tokens": 0,
+    "n_output_tokens": 0,
+    "cost_usd": 10.464602,
+    "rollout_details": null,
+    "metadata": null
+  },
+  "verifier_result": {
+    "rewards": {
+      "reward": 1.0,
+      "correctness": 1.0,
+      "verifier_score": 1.0,
+      "rubric_score": 1.0,
+      "rubric_f2p_score": 1.0,
+      "rubric_p2p_score": 1.0,
+      "rubric_all_score": 1.0,
+      "rubric_all_f2p_score": 1.0,
+      "rubric_all_p2p_score": 1.0,
+      "taste_patch_bloat": 1.591,
+      "taste_practice_alignment": 2.8,
+      "taste_relative_taste": 2.2,
+      "rubric_judge_ok": 1,
+      "rubric_all_judge_ok": 1,
+      "taste_judge_ok": 1
+    }
+  },
+  "exception_info": null,
+  "started_at": "2026-06-10T09:45:43.779300Z",
+  "finished_at": "2026-06-10T10:02:01.484592Z",
+  "environment_setup": {
+    "started_at": "2026-06-10T09:45:43.809549Z",
+    "finished_at": "2026-06-10T09:45:45.544521Z"
+  },
+  "agent_setup": {
+    "started_at": "2026-06-10T09:45:45.544552Z",
+    "finished_at": "2026-06-10T09:45:58.479251Z"
+  },
+  "agent_execution": {
+    "started_at": "2026-06-10T09:45:58.479305Z",
+    "finished_at": "2026-06-10T09:57:55.690056Z"
+  },
+  "verifier": {
+    "started_at": "2026-06-10T09:57:59.247318Z",
+    "finished_at": "2026-06-10T10:01:59.876964Z"
+  },
+  "step_results": null
+}
